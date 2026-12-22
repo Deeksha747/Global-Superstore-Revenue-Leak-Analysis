@@ -1,0 +1,198 @@
+Enter password: ****
+Welcome to the MySQL monitor.  Commands end with ; or \g.
+Your MySQL connection id is 8
+Server version: 8.0.46 MySQL Community Server - GPL
+
+Copyright (c) 2000, 2026, Oracle and/or its affiliates.
+
+Oracle is a registered trademark of Oracle Corporation and/or its
+affiliates. Other names may be trademarks of their respective
+owners.
+
+Type 'help;' or '\h' for help. Type '\c' to clear the current input statement.
+
+mysql> create database sales
+    -> ^C
+mysql> create database sales;
+Query OK, 1 row affected (0.15 sec)
+
+mysql> create table superstore_orders(
+    -> row_id int,
+    -> order_id varchar(50),
+    -> order_date varchar(20),
+    -> ship_date varchar(20),
+    -> ship_mode varchar(50),
+    -> customer_id varchar(50),
+    -> customer_name varchar(100),
+    -> segment varchar(50),
+    -> city varchar(50),
+    -> state varchar(100),
+    -> country varchar(100),
+    -> postal_code varchar(20),
+    -> market varchar(50),
+    -> region varchar(50),
+    -> product_id varchar(50),
+    -> category varchar(50),
+    -> sub_category varchar(50),
+    -> product_name varchar(255),
+    -> sales decimal(12,4),
+    -> quantity int,
+    -> discount decimal(6,4),
+    -> profit decimal(12,4),
+    -> shipping_cost decimal(12,4),
+    -> order_priority varchar(50)
+    -> );
+ERROR 1046 (3D000): No database selected
+mysql> use sales;
+Database changed
+mysql> create database sales
+    ->
+    -> create database sales
+    -> create database sales
+    -> create database sales^C
+mysql> CREATE TABLE superstore_orders (
+    ->     row_id INT,
+    ->     order_id VARCHAR(50),
+    ->     order_date VARCHAR(20), -- Imported as text first to prevent date format errors
+    ->     ship_date VARCHAR(20),
+    ->     ship_mode VARCHAR(50),
+    ->     customer_id VARCHAR(50),
+    ->     customer_name VARCHAR(100),
+    ->     segment VARCHAR(50),
+    ->     city VARCHAR(100),
+    ->     state VARCHAR(100),
+    ->     country VARCHAR(100),
+    ->     postal_code VARCHAR(20),
+    ->     market VARCHAR(50),
+    ->     region VARCHAR(50),
+    ->     product_id VARCHAR(50),
+    ->     category VARCHAR(50),
+    ->     sub_category VARCHAR(50),
+    ->     product_name VARCHAR(255),
+    ->     sales DECIMAL(12, 4),
+    ->     quantity INT,
+    ->     discount DECIMAL(6, 4),
+    ->     profit DECIMAL(12, 4),
+    ->     shipping_cost DECIMAL(12, 4),
+    ->     order_priority VARCHAR(50)
+    -> );
+Query OK, 0 rows affected (0.27 sec)
+
+mysql> alter table superstore_orders
+    -> add column profit_margin decimal(10,2),
+    -> add column shipping_days int,
+    -> add column discount_tier varchar(20),
+    -> ^C
+mysql> alter table superstore_orders
+    -> add column profit_margin decimal(10,2),
+    -> add column shipping_days int,
+    -> add column discount_tier varchar(20);
+Query OK, 0 rows affected (0.09 sec)
+Records: 0  Duplicates: 0  Warnings: 0
+
+mysql>
+mysql>
+mysql> UPDATE superstore_orders
+    -> SET
+    ->     profit_margin = ROUND(profit / NULLIF(sales, 0), 4),
+    ->     shipping_days = DATEDIFF(ship_date, order_date),
+    ->     discount_tier = CASE
+    ->         WHEN discount = 0 THEN '0% (No Discount)'
+    ->         WHEN discount <= 0.20 THEN '1% - 20%'
+    ->         ELSE 'Over 20%'
+    ->     END;
+Query OK, 1353 rows affected, 1041 warnings (0.14 sec)
+Rows matched: 1353  Changed: 1353  Warnings: 1041
+
+mysql> SELECT
+    ->     COUNT(*) AS total_rows,
+    ->     MIN(order_date) AS earliest_order,
+    ->     MAX(order_date) AS latest_order,
+    ->     ROUND(AVG(profit_margin) * 100, 2) AS avg_profit_margin_pct,
+    ->     ROUND(AVG(shipping_days), 1) AS avg_shipping_days
+    -> FROM superstore_orders;
++------------+----------------+--------------+-----------------------+-------------------+
+| total_rows | earliest_order | latest_order | avg_profit_margin_pct | avg_shipping_days |
++------------+----------------+--------------+-----------------------+-------------------+
+|       1353 | 2011-01-01     | 2011-12-04   |                  5.69 |               3.9 |
++------------+----------------+--------------+-----------------------+-------------------+
+1 row in set (0.02 sec)
+
+mysql> SELECT
+    ->     YEAR(order_date) AS order_year,
+    ->     COUNT(DISTINCT order_id) AS total_orders,
+    ->     ROUND(SUM(sales), 2) AS total_sales,
+    ->     ROUND(SUM(profit), 2) AS total_profit,
+    ->     ROUND((SUM(profit) / SUM(sales)) * 100, 2) AS profit_margin_pct
+    -> FROM superstore_orders
+    -> GROUP BY order_year
+    -> ORDER BY order_year;
++------------+--------------+-------------+--------------+-------------------+
+| order_year | total_orders | total_sales | total_profit | profit_margin_pct |
++------------+--------------+-------------+--------------+-------------------+
+|       2011 |          659 |   328551.20 |     40761.45 |             12.41 |
++------------+--------------+-------------+--------------+-------------------+
+1 row in set (0.04 sec)
+
+mysql> SELECT
+    ->     discount_tier,
+    ->     COUNT(order_id) AS line_items,
+    ->     ROUND(SUM(sales), 2) AS total_sales,
+    ->     ROUND(SUM(profit), 2) AS total_profit,
+    ->     ROUND(AVG(profit_margin) * 100, 2) AS avg_margin_pct
+    -> FROM superstore_orders
+    -> GROUP BY discount_tier
+    -> ORDER BY total_profit DESC;
++------------------+------------+-------------+--------------+----------------+
+| discount_tier    | line_items | total_sales | total_profit | avg_margin_pct |
++------------------+------------+-------------+--------------+----------------+
+| 0% (No Discount) |        776 |   192759.18 |     48824.88 |          27.07 |
+| 1% - 20%         |        289 |    85203.25 |     12462.09 |          16.88 |
+| Over 20%         |        288 |    50588.77 |    -20525.51 |         -63.14 |
++------------------+------------+-------------+--------------+----------------+
+3 rows in set (0.01 sec)
+
+mysql> SELECT
+    ->     category,
+    ->     sub_category,
+    ->     ROUND(AVG(discount) * 100, 1) AS avg_discount_pct,
+    ->     ROUND(SUM(sales), 2) AS total_sales,
+    ->     ROUND(SUM(profit), 2) AS total_profit
+    -> FROM superstore_orders
+    -> GROUP BY category, sub_category
+    -> HAVING SUM(profit) < 0
+    -> ORDER BY total_profit ASC;
++-----------+--------------+------------------+-------------+--------------+
+| category  | sub_category | avg_discount_pct | total_sales | total_profit |
++-----------+--------------+------------------+-------------+--------------+
+| Furniture | Tables       |             33.2 |    18526.12 |     -1987.97 |
++-----------+--------------+------------------+-------------+--------------+
+1 row in set (0.01 sec)
+
+mysql> SELECT
+    ->     market,
+    ->     country,
+    ->     COUNT(DISTINCT order_id) AS total_orders,
+    ->     ROUND(SUM(sales), 2) AS total_sales,
+    ->     ROUND(SUM(shipping_cost), 2) AS total_shipping_cost,
+    ->     ROUND(SUM(profit), 2) AS total_profit
+    -> FROM superstore_orders
+    -> GROUP BY market, country
+    -> HAVING SUM(profit) < 0
+    -> ORDER BY total_profit ASC
+    -> LIMIT 10;
++--------+-------------+--------------+-------------+---------------------+--------------+
+| market | country     | total_orders | total_sales | total_shipping_cost | total_profit |
++--------+-------------+--------------+-------------+---------------------+--------------+
+| EMEA   | Turkey      |           18 |     3188.98 |              309.90 |     -3384.50 |
+| Africa | Nigeria     |           17 |     1700.42 |              329.29 |     -2492.72 |
+| EU     | Netherlands |            2 |     3034.64 |              547.68 |     -2478.41 |
+| APAC   | Philippines |           13 |     4539.30 |              524.48 |     -1821.87 |
+| APAC   | South Korea |            4 |     5374.66 |              621.59 |     -1418.87 |
+| LATAM  | Honduras    |            8 |     2843.95 |              195.39 |      -991.99 |
+| APAC   | Thailand    |            5 |     1987.36 |              123.24 |      -725.69 |
+| LATAM  | Panama      |            7 |     2009.67 |              129.75 |      -395.99 |
+| EU     | Sweden      |            4 |      512.43 |              109.02 |      -337.80 |
+| APAC   | New Zealand |            8 |     5073.96 |              408.99 |      -305.34 |
++--------+-------------+--------------+-------------+---------------------+--------------+
+10 rows in set (0.02 sec)
